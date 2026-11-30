@@ -6,6 +6,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const FIFTEEN_SECONDS = 15_000;
+const SCANNER_REGISTRATION_TIMEOUT = 6 * 60_000;
+const SCANNER_REGISTRATION_RETRY_TIMEOUT = 30_000;
+const SCANNER_REFRESH_INTERVAL = 10_000;
 const SCAN_POLL_INTERVAL = 5_000;
 const SCAN_TIMEOUT = 2 * 60_000;
 const MAX_SCAN_TARGETS = 5;
@@ -68,7 +71,7 @@ const loginWithOpenId = async (page: Page) => {
 test.describe("authenticated checks", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("validate system health", async ({ page }) => {
+  test("validate system health", async ({ page }, testInfo) => {
     await loginWithOpenId(page);
 
     // Expect counts for scanner, controller, enforcer are based on chart defaults
@@ -76,20 +79,33 @@ test.describe("authenticated checks", () => {
       await page.goto("/#/controllers");
       await page.waitForLoadState("domcontentloaded");
 
-      // Ensure at least three scanners are connected and at least one scan complete
+      // A fresh scanner uploads its CVE database before it appears in the scanner list.
       await page.getByRole("tab", { name: "Scanners" }).click();
       await page.waitForLoadState("domcontentloaded");
-      const scannerPromise = page.waitForResponse(`${url}/scanner`);
-      await page
+      const refreshScanners = page
         .getByLabel("Scanners")
-        .getByRole("button", { name: "refresh Refresh" })
-        .click();
-      const scannerResponse = await scannerPromise;
-      const scannerData = await scannerResponse.json();
+        .getByRole("button", { name: "refresh Refresh" });
+      // Registration continues in the cluster between Playwright retries.
+      const registrationTimeout = testInfo.retry === 0
+        ? SCANNER_REGISTRATION_TIMEOUT
+        : SCANNER_REGISTRATION_RETRY_TIMEOUT;
+      testInfo.setTimeout(testInfo.timeout + registrationTimeout);
 
-      expect(scannerData).toHaveProperty("scanners");
-      expect(Array.isArray(scannerData.scanners)).toBe(true);
-      expect(scannerData.scanners.length).toBeGreaterThanOrEqual(3);
+      await expect.poll(async () => {
+        const [scannerResponse] = await Promise.all([
+          page.waitForResponse(`${url}/scanner`, { timeout: FIFTEEN_SECONDS }),
+          refreshScanners.click({ timeout: FIFTEEN_SECONDS }),
+        ]);
+        expect(scannerResponse.ok(), "scanner API response should succeed").toBe(true);
+        const scannerData = await scannerResponse.json();
+        expect(scannerData).toHaveProperty("scanners");
+        expect(Array.isArray(scannerData.scanners)).toBe(true);
+        return scannerData.scanners.length;
+      }, {
+        message: "NeuVector should register at least three scanners",
+        timeout: registrationTimeout,
+        intervals: [SCANNER_REFRESH_INTERVAL],
+      }).toBeGreaterThanOrEqual(3);
 
       // Ensure at least three controller exists and all are connected
       await page.getByRole("tab", { name: "Controllers" }).click();
