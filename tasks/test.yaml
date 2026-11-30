@@ -70,11 +70,21 @@ tasks:
       - description: NeuVector UI Checks
         cmd: |
           # renovate: datasource=docker depName=mcr.microsoft.com/playwright versioning=docker
-          docker run --rm --ipc=host --net=host --mount type=bind,source="$(pwd)",target=/app mcr.microsoft.com/playwright:v1.63.0-noble sh -c " \
-            cd app && \
-            npm ci && \
-            npx playwright test \
-            "
+          if docker run --rm --ipc=host --net=host --mount type=bind,source="$(pwd)",target=/app \
+            mcr.microsoft.com/playwright:v1.63.0-noble sh -c 'cd /app && npm ci && npx playwright test'; then
+            exit 0
+          else
+            playwright_status=$?
+          fi
+
+          echo "NeuVector scanner and controller state at Playwright failure"
+          selector='app in (neuvector-scanner-pod,neuvector-controller-pod)'
+          uds zarf tools kubectl --request-timeout=10s -n neuvector get deployments,pods -l "$selector" -o wide || true
+          uds zarf tools kubectl --request-timeout=10s -n neuvector get endpointslices \
+            -l kubernetes.io/service-name=neuvector-svc-controller -o wide || true
+          uds zarf tools kubectl --request-timeout=10s -n neuvector logs -l "$selector" \
+            --all-containers=true --prefix --tail=100 --ignore-errors=true || true
+          exit "$playwright_status"
         dir: tests
       - description: Trigger updater job and wait for all job completion
         cmd: |
