@@ -6,7 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const FIFTEEN_SECONDS = 15_000;
-const SCANNER_REGISTRATION_TIMEOUT = 6 * 60_000;
+const SCANNER_REGISTRATION_TIMEOUT = 10 * 60_000;
 const SCANNER_REGISTRATION_RETRY_TIMEOUT = 30_000;
 const SCANNER_REFRESH_INTERVAL = 10_000;
 const SCAN_POLL_INTERVAL = 5_000;
@@ -79,7 +79,7 @@ test.describe("authenticated checks", () => {
       await page.goto("/#/controllers");
       await page.waitForLoadState("domcontentloaded");
 
-      // A fresh scanner uploads its CVE database before it appears in the scanner list.
+      // A cold install can spend several minutes uploading the CVE database and retrying the registration lock.
       await page.getByRole("tab", { name: "Scanners" }).click();
       await page.waitForLoadState("domcontentloaded");
       const refreshScanners = page
@@ -91,7 +91,7 @@ test.describe("authenticated checks", () => {
         : SCANNER_REGISTRATION_RETRY_TIMEOUT;
       testInfo.setTimeout(testInfo.timeout + registrationTimeout);
 
-      await expect.poll(async () => {
+      await expect(async () => {
         const [scannerResponse] = await Promise.all([
           page.waitForResponse(`${url}/scanner`, { timeout: FIFTEEN_SECONDS }),
           refreshScanners.click({ timeout: FIFTEEN_SECONDS }),
@@ -100,12 +100,13 @@ test.describe("authenticated checks", () => {
         const scannerData = await scannerResponse.json();
         expect(scannerData).toHaveProperty("scanners");
         expect(Array.isArray(scannerData.scanners)).toBe(true);
-        return scannerData.scanners.length;
+        expect(scannerData.scanners.length, "registered NeuVector scanners").toBeGreaterThanOrEqual(3);
       }, {
         message: "NeuVector should register at least three scanners",
+      }).toPass({
         timeout: registrationTimeout,
         intervals: [SCANNER_REFRESH_INTERVAL],
-      }).toBeGreaterThanOrEqual(3);
+      });
 
       // Ensure at least three controller exists and all are connected
       await page.getByRole("tab", { name: "Controllers" }).click();
