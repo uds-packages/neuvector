@@ -14,6 +14,10 @@ includes:
   - compliance: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/compliance.yaml
   - publish: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/publish.yaml
 
+variables:
+  - name: NEXT_MODE
+    default: "true"
+
 tasks:
   - name: default
     description: Setup k3d cluster, deploy package
@@ -41,11 +45,17 @@ tasks:
       - task: test:all
 
   - name: dev
-    description: Create and deploy the bundle on an existing cluster (for iteration/dev speed)
+    description: Deploy the locally built NeuVector package on an existing cluster
     actions:
       - task: create-dev-package
-      - task: create:test-bundle
-      - task: deploy:test-bundle
+      - description: Deploy from the Next bundle definition
+        cmd: |
+          set -e
+          package_version=$(./zarf tools yq -r '.metadata.version' zarf.yaml)
+          cp "zarf-package-neuvector-${UDS_ARCH}-${package_version}-${FLAVOR}.tar.zst" \
+            "zarf-package-neuvector-${UDS_ARCH}-dev.tar.zst"
+          CLI_FEATURES=NextMode=true ./uds bundle dev deploy bundle \
+            --architecture="${UDS_ARCH}" --config bundle/config.uds.hcl
 
 # CI will execute the following (via uds-common/.github/workflows/callable-test.yaml) so they need to be here with these names
 
@@ -62,6 +72,8 @@ tasks:
       - task: upgrade:create-latest-tag-bundle
       - task: setup:k3d-test-cluster
       - task: deploy:test-bundle
+        with:
+          config: ""
       - task: create-deploy-test-bundle
 
   - name: publish-package
