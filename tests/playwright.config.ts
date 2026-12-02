@@ -19,6 +19,7 @@ export default defineConfig({
   timeout: 45000, // 45 second timeout for tests
   reporter: [
     // Reporter to use. See https://playwright.dev/docs/test-reporters
+    ["list", { printFailuresInline: true }],
     ["html", { outputFolder: `${playwrightDir}/reports`, open: "never" }],
   ],
 
