@@ -19,8 +19,8 @@ cve:
   scanner:
     image:
       repository: ironbank/neuvector/neuvector/scanner
-      # renovate: datasource=docker depName=registry1.dso.mil/ironbank/neuvector/neuvector/scanner versioning=docker
-      tag: "6"
+      # renovate: datasource=docker depName=registry1.dso.mil/ironbank/neuvector/neuvector/scanner
+      tag: "6-5995502"
 
     # These volumes ensure the permissions are set properly for the certs mounted from the secret
     volumes:

@@ -40,6 +40,51 @@
         "helm",
         "git-tags"
       ]
+    },
+    {
+      "description": "Track v4.x scanner releases using unprefixed registry tags",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "docker.io/neuvector/scanner"
+      ],
+      "versioning": "regex:^(?<major>4)\\.(?<patch>\\d+)$",
+      "bumpVersions": [
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: upstream\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        }
+      ]
+    },
+    {
+      "description": "Track v4.x scanner releases using unprefixed registry tags",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "cgr.dev/defenseunicorns.com/neuvector-scanner-fips"
+      ],
+      "versioning": "regex:^(?<major>4)\\.(?<patch>\\d+)$",
+      "bumpVersions": [
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: unicorn\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        }
+      ]
+    },
+    {
+      "description": "Sort Registry1 6-series scanner build numbers numerically",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "registry1.dso.mil/ironbank/neuvector/neuvector/scanner"
+      ],
+      "versioning": "regex:^(?<major>6)-(?<patch>\\d+)$",
+      "bumpVersions": [
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: registry1\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        }
+      ]
     }
   ]
 }

@@ -19,7 +19,8 @@ cve:
   scanner:
     image:
       repository: neuvector/scanner
-      tag: "6"
+      # renovate: datasource=docker depName=docker.io/neuvector/scanner
+      tag: "4.338"
     volumes:
       - name: internal-cert-dir
         emptyDir:
