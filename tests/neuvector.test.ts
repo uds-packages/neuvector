@@ -11,7 +11,7 @@ const SCANNER_REGISTRATION_RETRY_TIMEOUT = 30_000;
 const SCANNER_REFRESH_INTERVAL = 10_000;
 const SCAN_POLL_INTERVAL = 5_000;
 const SCAN_TIMEOUT = 2 * 60_000;
-const MAX_SCAN_TARGETS = 5;
+const SCAN_TARGET_COUNT = 5;
 
 const url = `https://neuvector.admin.uds.dev`;
 test.use({ baseURL: url });
@@ -32,7 +32,6 @@ type ScanSummaryEntry = {
 type ScannedWorkloadsResponse = {
   status: number;
   body: string;
-  count: number;
   scanSummaries: ScanSummaryEntry[];
 };
 
@@ -151,7 +150,7 @@ test.describe("authenticated checks", () => {
   });
 
   test("validate scanning functionality", async ({ page }) => {
-    test.setTimeout(SCAN_TIMEOUT + FIFTEEN_SECONDS);
+    test.setTimeout(2 * SCAN_TIMEOUT + FIFTEEN_SECONDS);
     await loginWithOpenId(page);
     await test.step("check scanning functionality", async () => {
       const getScannedWorkloads = () =>
@@ -170,15 +169,21 @@ test.describe("authenticated checks", () => {
 
           const collectScanSummaries = (
             workload: ScannedWorkload
-          ): ScanSummaryEntry[] => [
-            {
-              workloadId: workload.brief?.id,
-              imageId: workload.brief?.image_id,
-              displayName: workload.brief?.display_name ?? "unknown workload",
-              summary: workload.security?.scan_summary,
-            },
-            ...(workload.children?.flatMap(collectScanSummaries) ?? []),
-          ];
+          ): ScanSummaryEntry[] => {
+            // Pod grouping rows can have IDs of their own. Scan their containers.
+            if (workload.children?.length) {
+              return workload.children.flatMap(collectScanSummaries);
+            }
+
+            return [
+              {
+                workloadId: workload.brief?.id,
+                imageId: workload.brief?.image_id,
+                displayName: workload.brief?.display_name ?? "unknown workload",
+                summary: workload.security?.scan_summary,
+              },
+            ];
+          };
 
           const storedToken = localStorage.getItem("token");
           const token = storedToken
@@ -190,16 +195,15 @@ test.describe("authenticated checks", () => {
           });
           const body = await response.text();
           const scannedWorkloads = response.ok
-            ? (JSON.parse(body) as ScannedWorkload[])
+            ? (JSON.parse(body) as { workloads: ScannedWorkload[] }).workloads
             : [];
 
           return {
             status: response.status,
-            body,
-            count: scannedWorkloads.length,
+            body: response.ok ? "" : body,
             scanSummaries: scannedWorkloads.flatMap(collectScanSummaries),
           };
-        }, `${url}/workload/scanned?start=0&limit=10` satisfies string);
+        }, `${url}/workload/scanned`);
 
       const triggerScans = (workloadIds: string[]) =>
         page.evaluate(
@@ -234,69 +238,59 @@ test.describe("authenticated checks", () => {
           { requestUrl: `${url}/scan/workload`, workloadIds }
         );
 
-      const deadline = Date.now() + SCAN_TIMEOUT;
-      let scannedWorkloadsResponse:
-        | Awaited<ReturnType<typeof getScannedWorkloads>>
-        | undefined;
+      // A manual scan can be accepted while an automatic scan is still queued.
+      // Start with completed scans so each manual request has a known baseline.
+      const initialScanTimestamps = new Map<string, number>();
+      await expect
+        .poll(async () => {
+          const { status, body, scanSummaries } = await getScannedWorkloads();
+          expect(status, body).toBe(200);
 
-      const initialScannedWorkloads = await getScannedWorkloads();
-      expect(initialScannedWorkloads.status, initialScannedWorkloads.body).toBe(
-        200
-      );
-      expect(
-        initialScannedWorkloads.count,
-        initialScannedWorkloads.body
-      ).toBeGreaterThan(0);
-      expect(
-        initialScannedWorkloads.scanSummaries.length,
-        initialScannedWorkloads.body
-      ).toBeGreaterThan(0);
+          const targetImageIds = new Set<string>();
+          initialScanTimestamps.clear();
+          for (const { workloadId, imageId, summary } of scanSummaries) {
+            if (
+              !workloadId ||
+              !imageId ||
+              targetImageIds.has(imageId) ||
+              summary?.status !== "finished" ||
+              summary.result !== "succeeded" ||
+              !summary.scanned_timestamp
+            ) {
+              continue;
+            }
 
-      const targetImageIds = new Set<string>();
-      const scanTargets = initialScannedWorkloads.scanSummaries
-        .filter(({ workloadId, imageId }) => {
-          if (!workloadId || !imageId || targetImageIds.has(imageId)) {
-            return false;
+            targetImageIds.add(imageId);
+            initialScanTimestamps.set(workloadId, summary.scanned_timestamp);
+            if (initialScanTimestamps.size === SCAN_TARGET_COUNT) {
+              break;
+            }
           }
-
-          targetImageIds.add(imageId);
-          return true;
+          return initialScanTimestamps.size;
+        }, {
+          message: `NeuVector should have successful scans for ${SCAN_TARGET_COUNT} distinct images before requesting rescans`,
+          timeout: SCAN_TIMEOUT,
+          intervals: [SCAN_POLL_INTERVAL],
         })
-        .slice(0, MAX_SCAN_TARGETS);
-      const scanTargetIds = scanTargets
-        .map(({ workloadId }) => workloadId)
-        .filter((workloadId): workloadId is string => Boolean(workloadId));
+        .toBe(SCAN_TARGET_COUNT);
 
-      const initialScanTimestamps = new Map(
-        scanTargets.map(({ workloadId, summary }) => [
-          workloadId,
-          summary?.scanned_timestamp,
-        ])
-      );
-
-      expect(
-        scanTargetIds.length,
-        initialScannedWorkloads.body
-      ).toBeGreaterThan(0);
+      const scanTargetIds = [...initialScanTimestamps.keys()];
+      const deadline = Date.now() + SCAN_TIMEOUT;
       const scanRequests = await triggerScans(scanTargetIds);
       expect(
         scanRequests.filter(({ status }) => status !== 200),
         `Failed to trigger scans: ${JSON.stringify(scanRequests)}`
       ).toEqual([]);
 
-      const observedScanProgress = new Set<string>();
       const isFreshScan = (workloadId: string, summary?: ScanSummary) => {
-        const scannedTimestamp = summary?.scanned_timestamp;
-        const initialScannedTimestamp = initialScanTimestamps.get(workloadId);
-
-        return (
-          scannedTimestamp !== undefined &&
-          (initialScannedTimestamp === undefined
-            ? observedScanProgress.has(workloadId)
-            : scannedTimestamp > initialScannedTimestamp)
-        );
+        const scannedTimestamp = summary?.scanned_timestamp ?? 0;
+        const initialScannedTimestamp = initialScanTimestamps.get(workloadId) ?? 0;
+        return scannedTimestamp > initialScannedTimestamp;
       };
 
+      let scannedWorkloadsResponse:
+        | Awaited<ReturnType<typeof getScannedWorkloads>>
+        | undefined;
       while (Date.now() < deadline) {
         scannedWorkloadsResponse = await getScannedWorkloads();
         expect(
@@ -306,14 +300,6 @@ test.describe("authenticated checks", () => {
         const triggeredScans = scannedWorkloadsResponse.scanSummaries.filter(
           ({ workloadId }) => workloadId && scanTargetIds.includes(workloadId)
         );
-        triggeredScans.forEach(({ workloadId, summary }) => {
-          if (
-            workloadId &&
-            (summary?.status === "scheduled" || summary?.status === "scanning")
-          ) {
-            observedScanProgress.add(workloadId);
-          }
-        });
         const freshTriggeredScans = triggeredScans.filter(
           ({ workloadId, summary }) =>
             workloadId !== undefined && isFreshScan(workloadId, summary)
@@ -353,8 +339,11 @@ test.describe("authenticated checks", () => {
         scannedWorkloadsResponse,
         "No scan response received before timeout"
       ).toBeDefined();
+      const lastObservedScans = scannedWorkloadsResponse?.scanSummaries.filter(
+        ({ workloadId }) => workloadId && scanTargetIds.includes(workloadId)
+      );
       expect(
-        scannedWorkloadsResponse?.scanSummaries.filter(
+        lastObservedScans?.filter(
           ({ workloadId, summary }) =>
             workloadId &&
             scanTargetIds.includes(workloadId) &&
@@ -362,9 +351,9 @@ test.describe("authenticated checks", () => {
             summary?.status === "finished" &&
             summary.result === "succeeded"
         ).length,
-        `No successful retriggered scan completed within ${
+        `Not all retriggered scans succeeded within ${
           SCAN_TIMEOUT / 1000
-        } seconds: ${scannedWorkloadsResponse?.body}`
+        } seconds for targets ${scanTargetIds.join(", ")}. Last observed: ${JSON.stringify(lastObservedScans)}`
       ).toBe(scanTargetIds.length);
     });
   });
