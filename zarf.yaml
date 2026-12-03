@@ -43,7 +43,7 @@ components:
       - docker.io/neuvector/controller:5.7.0
       - docker.io/neuvector/manager:5.7.0
       - docker.io/neuvector/updater:0.0.18
-      - docker.io/neuvector/scanner:6
+      - docker.io/neuvector/scanner:4.340
       - docker.io/neuvector/enforcer:5.7.0
 
   - name: neuvector
@@ -61,7 +61,7 @@ components:
       - registry1.dso.mil/ironbank/neuvector/neuvector/controller:5.7.0
       - registry1.dso.mil/ironbank/neuvector/neuvector/manager:5.7.0
       - registry1.dso.mil/ironbank/redhat/ubi/ubi9-minimal:9.9
-      - registry1.dso.mil/ironbank/neuvector/neuvector/scanner:6
+      - registry1.dso.mil/ironbank/neuvector/neuvector/scanner:4.340
       - registry1.dso.mil/ironbank/neuvector/neuvector/enforcer:5.7.0
 
   - name: neuvector
@@ -80,5 +80,4 @@ components:
       - cgr.dev/defenseunicorns.com/neuvector-manager:v5.7.0
       - cgr.dev/defenseunicorns.com/neuvector-enforcer-fips:v5.7.0
       - cgr.dev/defenseunicorns.com/curl-fips:v8.23.0-dev
-      # v4 is Chainguard's equivalent of upstream's floating :6 tag, different scheme
-      - cgr.dev/defenseunicorns.com/neuvector-scanner-fips:v4
+      - cgr.dev/defenseunicorns.com/neuvector-scanner-fips:4.340

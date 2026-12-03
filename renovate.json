@@ -40,6 +40,39 @@
         "helm",
         "git-tags"
       ]
+    },
+    {
+      "description": "Track v4.x scanner releases using unprefixed registry tags",
+      "groupName": "Scanner Database Update",
+      "groupSlug": "scanner-database-update",
+      "labels": [
+        "scanner-database-update"
+      ],
+      "commitMessageTopic": "scanner-database-update",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": [
+        "docker.io/neuvector/scanner",
+        "cgr.dev/defenseunicorns.com/neuvector-scanner-fips",
+        "registry1.dso.mil/ironbank/neuvector/neuvector/scanner"
+      ],
+      "versioning": "regex:^(?<major>4)\\.(?<patch>\\d+)$",
+      "bumpVersions": [
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: upstream\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        },
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: unicorn\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        },
+        {
+          "filePatterns": ["releaser.yaml"],
+          "matchStrings": ["(?m)^  - name: registry1\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
+          "bumpType": "prerelease"
+        }
+      ]
     }
   ]
 }
