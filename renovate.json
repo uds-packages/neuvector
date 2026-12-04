@@ -49,24 +49,43 @@
         "scanner-database-update"
       ],
       "commitMessageTopic": "scanner-database-update",
+      "schedule": [
+        "* 7-8 * * *"
+      ],
       "matchDatasources": ["docker"],
       "matchPackageNames": [
         "docker.io/neuvector/scanner",
         "cgr.dev/defenseunicorns.com/neuvector-scanner-fips",
         "registry1.dso.mil/ironbank/neuvector/neuvector/scanner"
       ],
-      "versioning": "regex:^(?<major>4)\\.(?<patch>\\d+)$",
+      "versioning": "regex:^(?<major>4)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker.io/neuvector/scanner"],
       "bumpVersions": [
         {
           "filePatterns": ["releaser.yaml"],
           "matchStrings": ["(?m)^  - name: upstream\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
           "bumpType": "prerelease"
-        },
+        }
+      ]
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["cgr.dev/defenseunicorns.com/neuvector-scanner-fips"],
+      "bumpVersions": [
         {
           "filePatterns": ["releaser.yaml"],
           "matchStrings": ["(?m)^  - name: unicorn\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
           "bumpType": "prerelease"
-        },
+        }
+      ]
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry1.dso.mil/ironbank/neuvector/neuvector/scanner"],
+      "bumpVersions": [
         {
           "filePatterns": ["releaser.yaml"],
           "matchStrings": ["(?m)^  - name: registry1\\r?\\n(?:    #[^\\r\\n]*\\r?\\n)*    version: (?<version>\\d+\\.\\d+\\.\\d+-uds\\.\\d+)$"],
