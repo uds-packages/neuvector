@@ -43,7 +43,7 @@ components:
       - docker.io/neuvector/controller:5.7.0
       - docker.io/neuvector/manager:5.7.0
       - docker.io/neuvector/updater:0.0.18
-      - docker.io/neuvector/scanner:4.340
+      - docker.io/neuvector/scanner:4.342
       - docker.io/neuvector/enforcer:5.7.0
 
   - name: neuvector
@@ -80,4 +80,4 @@ components:
       - cgr.dev/defenseunicorns.com/neuvector-manager:v5.7.0
       - cgr.dev/defenseunicorns.com/neuvector-enforcer-fips:v5.7.0
       - cgr.dev/defenseunicorns.com/curl-fips:v8.23.0-dev
-      - cgr.dev/defenseunicorns.com/neuvector-scanner-fips:4.340
+      - cgr.dev/defenseunicorns.com/neuvector-scanner-fips:4.342
