@@ -30,7 +30,7 @@ cve:
       registry: cgr.dev
       repository: defenseunicorns.com/neuvector-scanner-fips
       # renovate: datasource=docker depName=cgr.dev/defenseunicorns.com/neuvector-scanner-fips versioning=docker
-      tag: "4.340"
+      tag: "4.342"
     volumes:
       - name: internal-cert-dir
         emptyDir:
