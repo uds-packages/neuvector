@@ -52,24 +52,6 @@ components:
     import:
       path: common
     only:
-      flavor: registry1
-    charts:
-      - name: core
-        valuesFiles:
-          - values/registry1-values.yaml
-    images:
-      - registry1.dso.mil/ironbank/neuvector/neuvector/controller:5.7.0
-      - registry1.dso.mil/ironbank/neuvector/neuvector/manager:5.7.0
-      - registry1.dso.mil/ironbank/redhat/ubi/ubi9-minimal:9.9
-      - registry1.dso.mil/ironbank/neuvector/neuvector/scanner:4.340
-      - registry1.dso.mil/ironbank/neuvector/neuvector/enforcer:5.7.0
-
-  - name: neuvector
-    required: true
-    description: "Deploy NeuVector"
-    import:
-      path: common
-    only:
       flavor: unicorn
     charts:
       - name: core
