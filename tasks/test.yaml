@@ -71,7 +71,7 @@ tasks:
         cmd: |
           # renovate: datasource=docker depName=mcr.microsoft.com/playwright versioning=docker
           if docker run --rm --ipc=host --net=host --mount type=bind,source="$(pwd)",target=/app \
-            mcr.microsoft.com/playwright:v1.63.0-noble sh -c 'cd /app && npm ci && npx playwright test'; then
+            mcr.microsoft.com/playwright:v1.65.2-noble sh -c 'cd /app && npm ci && npx playwright test'; then
             exit 0
           else
             playwright_status=$?
