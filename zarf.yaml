@@ -61,5 +61,5 @@ components:
       - cgr.dev/defenseunicorns.com/neuvector-controller-fips:v5.7.0
       - cgr.dev/defenseunicorns.com/neuvector-manager:v5.7.0
       - cgr.dev/defenseunicorns.com/neuvector-enforcer-fips:v5.7.0
-      - cgr.dev/defenseunicorns.com/curl-fips:v8.23.0-dev
+      - cgr.dev/defenseunicorns.com/curl-fips:v8.24.0-dev
       - cgr.dev/defenseunicorns.com/neuvector-scanner-fips:4.348
